@@ -104,7 +104,7 @@ Resolve conflicts in this order:
 ## Durelle standards
 
 - Primary task and primary action must be unmistakable on every screen.
-- Dark Material 3 theme; accent `#EB2B58` for primary actions and selection,
+- Dark Material 3 theme; accent `#DD916A` for primary actions and selection,
   not for large fills. Use `surface`/`surfaceContainerHighest` for structure.
 - Five primary destinations maximum: Direct, Séries, Recherche, Messages,
   Favoris. Use `NavigationBar` below 900 px and `NavigationRail` at or above

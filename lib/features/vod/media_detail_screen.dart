@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/media_models.dart';
 import '../../data/models.dart';
 import '../../data/providers.dart';
+import '../../ui/errors.dart';
+import '../../ui/theme.dart';
 import '../player/player_screen.dart';
 
 class MediaDetailScreen extends ConsumerStatefulWidget {
@@ -48,7 +50,7 @@ class _MediaDetailScreenState extends ConsumerState<MediaDetailScreen> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = '$e';
+        _error = friendlyError(e);
       });
     }
   }
@@ -102,11 +104,11 @@ class _MediaDetailScreenState extends ConsumerState<MediaDetailScreen> {
                     imageUrl: backdrops,
                     fit: BoxFit.cover,
                     errorWidget: (_, _, _) => const ColoredBox(
-                      color: Color(0xFF20252D),
+                      color: durelleSurfaceHigh,
                     ),
                   )
                 else
-                  const ColoredBox(color: Color(0xFF20252D)),
+                  const ColoredBox(color: durelleSurfaceHigh),
                 const DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
@@ -139,7 +141,7 @@ class _MediaDetailScreenState extends ConsumerState<MediaDetailScreen> {
                         width: 110,
                         height: 165,
                         child: ColoredBox(
-                          color: Color(0xFF20252D),
+                          color: durelleSurfaceHigh,
                           child: Icon(Icons.movie_outlined),
                         ),
                       ),
@@ -273,7 +275,7 @@ class _MediaDetailScreenState extends ConsumerState<MediaDetailScreen> {
     try {
       holder.target = await vod.resolveEmbed(source.url);
     } catch (e) {
-      failure = '$e';
+      failure = friendlyError(e);
     }
     if (!mounted) return;
     status.close();
@@ -402,13 +404,13 @@ class _EpisodeTile extends StatelessWidget {
                         imageUrl: episode.thumbnail!,
                         fit: BoxFit.cover,
                         errorWidget: (_, _, _) => const ColoredBox(
-                          color: Color(0xFF20252D),
+                          color: durelleSurfaceHigh,
                           child: Icon(Icons.play_circle_outline),
                         ),
                       )
                     else
                       const ColoredBox(
-                        color: Color(0xFF20252D),
+                        color: durelleSurfaceHigh,
                         child: Icon(Icons.play_circle_outline),
                       ),
                     Align(
@@ -527,7 +529,8 @@ class _SourceSheetState extends State<_SourceSheet> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
-                              'Impossible de charger les sources.\n${snapshot.error}',
+                              'Impossible de charger les sources.\n'
+                              '${friendlyError(snapshot.error!)}',
                               textAlign: TextAlign.center,
                             ),
                             const SizedBox(height: 12),

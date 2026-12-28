@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
 import '../../playback/stream_controller.dart';
+import '../../ui/theme.dart';
 
 class PlayerScreen extends StatefulWidget {
   const PlayerScreen({
@@ -148,7 +149,7 @@ class _LiveBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: const Color(0xFFEB2B58),
+        color: durelleAccent,
         borderRadius: BorderRadius.circular(999),
       ),
       child: const Text(
@@ -157,6 +158,7 @@ class _LiveBadge extends StatelessWidget {
           fontSize: 10,
           fontWeight: FontWeight.w800,
           letterSpacing: 0.6,
+          color: Color(0xFF1B120C),
         ),
       ),
     );

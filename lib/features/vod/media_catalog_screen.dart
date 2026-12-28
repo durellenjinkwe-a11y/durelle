@@ -7,6 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/media_models.dart';
 import '../../data/providers.dart';
 import '../../ui/empty_state.dart';
+import '../../ui/errors.dart';
+import '../../ui/theme.dart';
 import 'media_detail_screen.dart';
 
 class MediaCatalogScreen extends ConsumerStatefulWidget {
@@ -98,7 +100,7 @@ class _MediaCatalogScreenState extends ConsumerState<MediaCatalogScreen> {
       if (!mounted || seq != _seq) return;
       setState(() {
         _loading = false;
-        _error = '$e';
+        _error = friendlyError(e);
       });
     }
   }
@@ -297,17 +299,17 @@ class _PosterCard extends StatelessWidget {
                         imageUrl: item.poster!,
                         fit: BoxFit.cover,
                         placeholder: (_, _) => const ColoredBox(
-                          color: Color(0xFF20252D),
+                          color: durelleSurfaceHigh,
                           child: Center(child: CircularProgressIndicator()),
                         ),
                         errorWidget: (_, _, _) => const ColoredBox(
-                          color: Color(0xFF20252D),
+                          color: durelleSurfaceHigh,
                           child: Center(child: Icon(Icons.movie_outlined)),
                         ),
                       )
                     else
                       const ColoredBox(
-                        color: Color(0xFF20252D),
+                        color: durelleSurfaceHigh,
                         child: Center(child: Icon(Icons.movie_outlined)),
                       ),
                     if (rating != null)

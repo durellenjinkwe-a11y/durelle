@@ -7,6 +7,7 @@ import '../../data/models.dart';
 import '../../data/providers.dart';
 import '../../ui/channel_tile.dart';
 import '../../ui/empty_state.dart';
+import '../../ui/errors.dart';
 import '../channels/channel_sheet.dart';
 
 class SearchScreen extends ConsumerStatefulWidget {
@@ -62,7 +63,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       if (!mounted || seq != _seq) return;
       setState(() {
         _loading = false;
-        _error = '$e';
+        _error = friendlyError(e);
       });
     }
   }

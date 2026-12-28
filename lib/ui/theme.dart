@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 
-const durelleAccent = Color(0xFFEB2B58);
-const durelleBackground = Color(0xFF0E1116);
-const durelleSurface = Color(0xFF12161C);
+const durelleAccent = Color(0xFFDD916A);
+const durelleDeep = Color(0xFF914E30);
+const durelleCream = Color(0xFFFFE9D6);
+const durelleBackground = Color(0xFF120F0C);
+const durelleSurface = Color(0xFF1A1511);
+const durelleSurfaceHigh = Color(0xFF2A221C);
 
 ThemeData buildDurelleTheme() {
   final scheme = ColorScheme.fromSeed(
@@ -10,8 +13,11 @@ ThemeData buildDurelleTheme() {
     brightness: Brightness.dark,
   ).copyWith(
     primary: durelleAccent,
+    onPrimary: const Color(0xFF1B120C),
+    primaryContainer: durelleDeep,
+    onPrimaryContainer: durelleCream,
     surface: durelleSurface,
-    surfaceContainerHighest: const Color(0xFF1F252E),
+    surfaceContainerHighest: durelleSurfaceHigh,
   );
 
   return ThemeData(
@@ -25,24 +31,24 @@ ThemeData buildDurelleTheme() {
     ),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: durelleSurface,
-      indicatorColor: durelleAccent.withValues(alpha: 0.18),
+      indicatorColor: durelleAccent.withValues(alpha: 0.20),
       labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
     ),
-    navigationRailTheme: const NavigationRailThemeData(
+    navigationRailTheme: NavigationRailThemeData(
       backgroundColor: durelleSurface,
-      indicatorColor: Color(0x22EB2B58),
+      indicatorColor: durelleAccent.withValues(alpha: 0.20),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: const Color(0xFF1B2129),
+      fillColor: const Color(0xFF231D18),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide.none,
       ),
     ),
     chipTheme: ChipThemeData(
-      backgroundColor: const Color(0xFF1F252E),
-      selectedColor: durelleAccent.withValues(alpha: 0.22),
+      backgroundColor: durelleSurfaceHigh,
+      selectedColor: durelleAccent.withValues(alpha: 0.24),
       side: BorderSide.none,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(999),
@@ -52,7 +58,7 @@ ThemeData buildDurelleTheme() {
       behavior: SnackBarBehavior.floating,
     ),
     dividerTheme: const DividerThemeData(
-      color: Color(0xFF232A33),
+      color: Color(0xFF332922),
       thickness: 1,
     ),
   );

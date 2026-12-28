@@ -5,6 +5,7 @@ import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
 import '../data/models.dart';
+import '../ui/errors.dart';
 
 typedef TargetResolver = Future<StreamTarget> Function();
 
@@ -30,8 +31,11 @@ class PlaybackController extends ChangeNotifier {
   VideoController? _video;
   StreamSubscription<String>? _errorSub;
   Timer? _timer;
+  StreamTarget? _target;
   bool _renewing = false;
   bool _useFallback = false;
+  bool _alternateTried = false;
+  DateTime? _lastRetry;
   bool _disposed = false;
 
   bool loading = true;
@@ -44,16 +48,22 @@ class PlaybackController extends ChangeNotifier {
     loading = true;
     error = null;
     _useFallback = false;
+    _alternateTried = false;
     _notify();
     try {
       final target = await _resolver();
-      _player ??= Player();
+      _target = target;
+      _player ??= Player(
+        configuration: const PlayerConfiguration(
+          bufferSize: 8 * 1024 * 1024,
+        ),
+      );
       _video ??= VideoController(_player!);
       _errorSub ??= _player!.stream.error.listen((_) => _onStreamError());
       await _open(target);
       loading = false;
     } catch (e) {
-      error = '$e';
+      error = friendlyError(e);
       loading = false;
     }
     _notify();
@@ -66,10 +76,13 @@ class PlaybackController extends ChangeNotifier {
     _timer?.cancel();
     try {
       final target = await _resolver();
+      _target = target;
+      _useFallback = false;
+      _alternateTried = false;
       await _open(target);
       error = null;
     } catch (e) {
-      error = '$e';
+      error = friendlyError(e);
     }
     _renewing = false;
     _notify();
@@ -86,15 +99,42 @@ class PlaybackController extends ChangeNotifier {
     );
   }
 
+  Future<void> _openAlternate() async {
+    final target = _target;
+    if (target == null) return;
+    try {
+      await _open(target);
+      error = null;
+    } catch (e) {
+      error = friendlyError(e);
+    }
+    _notify();
+  }
+
   void _onStreamError() {
     if (_disposed) return;
-    if (live) {
-      _useFallback = true;
-      unawaited(renew());
-    } else {
+    final target = _target;
+    if (!live) {
       error = 'Le flux a été interrompu.';
       _notify();
+      return;
     }
+    if (target != null &&
+        target.fallbackUrl != null &&
+        target.fallbackUrl != target.url &&
+        !_alternateTried) {
+      _alternateTried = true;
+      _useFallback = !_useFallback;
+      unawaited(_openAlternate());
+      return;
+    }
+    final now = DateTime.now();
+    if (_lastRetry != null &&
+        now.difference(_lastRetry!) < const Duration(seconds: 5)) {
+      return;
+    }
+    _lastRetry = now;
+    unawaited(renew());
   }
 
   void _schedule() {

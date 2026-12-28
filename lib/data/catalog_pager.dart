@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../ui/errors.dart';
 import 'models.dart';
 import 'providers.dart';
 
@@ -76,7 +77,7 @@ class CatalogPager extends Notifier<CatalogState> {
         countries: page.countries.isNotEmpty ? page.countries : state.countries,
       );
     } catch (e) {
-      state = state.copyWith(loading: false, error: '$e');
+      state = state.copyWith(loading: false, error: friendlyError(e));
     }
   }
 }

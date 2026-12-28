@@ -24,7 +24,7 @@
 
 ## Visual
 
-- Dark Material 3. Accent `#EB2B58` for primary/selection only.
+- Dark Material 3. Accent `#DD916A` for primary/selection only.
 - Spacing/alignment before borders. Avoid gratuitous containers.
 - Respect safe areas; avoid content under system bars/camera cutouts.
 

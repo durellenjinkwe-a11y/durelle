@@ -44,22 +44,71 @@ class HuhuApi {
     final data = Map<String, dynamic>.from(r.data as Map);
     final raw = data['url'] as String? ?? '';
     final proxied = raw.replaceFirst(RegExp(r'^http://[^/]+'), cdn);
+    final headers = <String, String>{};
+    if (data['headers'] is Map) {
+      for (final entry in (data['headers'] as Map).entries) {
+        if (entry.value != null) headers['${entry.key}'] = '${entry.value}';
+      }
+    }
     return StreamTarget(
-      url: proxied,
-      fallbackUrl: proxied == raw ? null : raw,
+      url: raw,
+      fallbackUrl: proxied == raw ? null : proxied,
       name: data['name'] as String? ?? '',
+      headers: headers,
+      live: data['live'] == true,
     );
   }
 }
 
-Dio buildDio() => Dio(
-      BaseOptions(
-        connectTimeout: const Duration(seconds: 10),
-        receiveTimeout: const Duration(seconds: 20),
-        headers: {
-          'Referer': 'https://huhu.bz/',
-          'Origin': 'https://huhu.bz',
-          'Accept': 'application/json',
-        },
-      ),
-    );
+class _RetryInterceptor extends Interceptor {
+  _RetryInterceptor(this._dio);
+
+  final Dio _dio;
+
+  @override
+  Future<void> onError(
+    DioException err,
+    ErrorInterceptorHandler handler,
+  ) async {
+    final retryable = err.type == DioExceptionType.connectionTimeout ||
+        err.type == DioExceptionType.sendTimeout ||
+        err.type == DioExceptionType.receiveTimeout ||
+        err.type == DioExceptionType.connectionError ||
+        (err.type == DioExceptionType.badResponse &&
+            (err.response?.statusCode ?? 0) >= 500);
+    final attempts = err.requestOptions.extra['retries'] as int? ?? 0;
+    if (retryable &&
+        attempts < 1 &&
+        err.requestOptions.method == 'GET' &&
+        err.requestOptions.cancelToken?.isCancelled != true) {
+      await Future<void>.delayed(const Duration(milliseconds: 350));
+      try {
+        final response = await _dio.fetch(
+          err.requestOptions.copyWith(
+            extra: {...err.requestOptions.extra, 'retries': attempts + 1},
+          ),
+        );
+        handler.resolve(response);
+        return;
+      } catch (_) {}
+    }
+    handler.next(err);
+  }
+}
+
+Dio buildDio() {
+  final dio = Dio(
+    BaseOptions(
+      connectTimeout: const Duration(seconds: 15),
+      sendTimeout: const Duration(seconds: 15),
+      receiveTimeout: const Duration(seconds: 30),
+      headers: {
+        'Referer': 'https://huhu.bz/',
+        'Origin': 'https://huhu.bz',
+        'Accept': 'application/json',
+      },
+    ),
+  );
+  dio.interceptors.add(_RetryInterceptor(dio));
+  return dio;
+}

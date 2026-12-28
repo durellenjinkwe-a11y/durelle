@@ -10,7 +10,7 @@
 
 2. **Navigation vs action.** Use `NavigationBar` / `NavigationRail` for switching sections; use action icons / buttons for screen‑specific actions. Do not mix them.
 
-3. **Material 3 / iOS conventions.** Dark theme with accent `#EB2B58` for primary states, not for large fills. Surface colors: `surface`, `surfaceContainerHighest`. Use Ge/`Geist`‑style components where available, or Material 3 equivalents. Do not manually override a component’s color/radius/shadow with arbitrary `className` or `decoration`.
+3. **Material 3 / iOS conventions.** Dark theme with accent `#DD916A` for primary states, not for large fills. Surface colors: `surface`, `surfaceContainerHighest`. Use Ge/`Geist`‑style components where available, or Material 3 equivalents. Do not manually override a component’s color/radius/shadow with arbitrary `className` or `decoration`.
 
 4. **Touch targets.** Minimum 48 dp height/width for tappable areas; 24 dp padding around text. Avoid tiny icon-only controls without a tooltip or label in French.
 

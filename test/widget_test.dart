@@ -53,4 +53,16 @@ void main() {
     expect(page.cursor, 'abc');
     expect(page.countries, ['France', 'Belgique']);
   });
+
+  test('displayChannelName cleans catalog suffixes and casing', () {
+    expect(displayChannelName('13 EME RUE HD (7)'), '13ème Rue');
+    expect(displayChannelName('6TER (6)'), '6TER');
+    expect(displayChannelName('[KSA] KSA SSC 1 (1)'), 'KSA SSC 1');
+    expect(displayChannelName('(ALGERIA) EL BILAD TV (1)'), 'El Bilad TV');
+    expect(displayChannelName('TF1 FHD (1)'), 'TF1');
+    expect(displayChannelName("L'EQUIPE (6)"), "L'Équipe");
+    expect(displayChannelName('FRANCE 2 (7)'), 'France 2');
+    expect(displayChannelName('AB3 HD (7)'), 'AB3');
+    expect(displayChannelName('Canal+ Cinéma'), 'Canal+ Cinéma');
+  });
 }

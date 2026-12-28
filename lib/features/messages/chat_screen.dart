@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/messaging.dart';
+import '../../ui/errors.dart';
 import '../../ui/format.dart';
 
 class ChatScreen extends ConsumerStatefulWidget {
@@ -73,7 +74,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = '$e';
+        _error = friendlyError(e);
       });
     }
   }
@@ -94,7 +95,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Message non envoyé : $e')),
+        SnackBar(content: Text('Message non envoyé. ${friendlyError(e)}')),
       );
     } finally {
       if (mounted) setState(() => _sending = false);

@@ -141,14 +141,11 @@ class _BrandMark extends StatelessWidget {
         color: durelleAccent,
         borderRadius: BorderRadius.circular(12),
       ),
-      child: const Center(
-        child: Text(
-          'D',
-          style: TextStyle(
-            fontWeight: FontWeight.w900,
-            fontSize: 20,
-            color: Colors.white,
-          ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: Image.asset(
+          'assets/logo.png',
+          fit: BoxFit.cover,
         ),
       ),
     );
