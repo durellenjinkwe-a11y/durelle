@@ -1,4 +1,6 @@
+import 'package:dio/dio.dart';
 import 'package:durelle/data/models.dart';
+import 'package:durelle/ui/errors.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -64,5 +66,18 @@ void main() {
     expect(displayChannelName('FRANCE 2 (7)'), 'France 2');
     expect(displayChannelName('AB3 HD (7)'), 'AB3');
     expect(displayChannelName('Canal+ Cinéma'), 'Canal+ Cinéma');
+  });
+
+  test('friendlyError hides raw DioException text', () {
+    final denied = DioException(
+      requestOptions: RequestOptions(path: 'https://huhu.bz'),
+      response: Response(
+        requestOptions: RequestOptions(path: 'https://huhu.bz'),
+        statusCode: 403,
+      ),
+      type: DioExceptionType.badResponse,
+    );
+    expect(friendlyError(denied), contains('refusé'));
+    expect(friendlyError(denied), isNot(contains('DioException')));
   });
 }

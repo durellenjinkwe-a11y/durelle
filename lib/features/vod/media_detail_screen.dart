@@ -1,12 +1,15 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/media_models.dart';
 import '../../data/models.dart';
 import '../../data/providers.dart';
+import '../../data/vod_api.dart';
 import '../../ui/errors.dart';
 import '../../ui/theme.dart';
+import '../../playback/stream_controller.dart';
 import '../player/player_screen.dart';
 
 class MediaDetailScreen extends ConsumerStatefulWidget {
@@ -256,52 +259,85 @@ class _MediaDetailScreenState extends ConsumerState<MediaDetailScreen> {
           extraIds: extraIds,
         );
 
-    final source = await showModalBottomSheet<MediaSource>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (_) => _SourceSheet(
-        title: episode == null
-            ? detail.name
-            : '${detail.name} · ${episode.label}',
-        load: load,
-      ),
-    );
-    if (source == null || !mounted) return;
+    final status = ValueNotifier<String>('Préparation du flux…');
 
-    final status = _ResolvingDialog.show(context);
-    final holder = _TargetHolder();
+    Future<TargetResolver?> pickResolver() async {
+      final choice = await showModalBottomSheet<_SourceChoice>(
+        context: context,
+        isScrollControlled: true,
+        showDragHandle: true,
+        builder: (_) => _SourceSheet(
+          title: episode == null
+              ? detail.name
+              : '${detail.name} · ${episode.label}',
+          load: load,
+        ),
+      );
+      if (choice == null) return null;
+      final ordered = [
+        choice.source,
+        ...choice.sources.where((s) => s.url != choice.source.url),
+      ];
+      return () => _resolveFirst(vod, ordered, status);
+    }
+
+    final resolver = await pickResolver();
+    if (resolver == null || !mounted) return;
+
+    final dialog = _ResolvingDialog.show(context, status);
     String? failure;
     try {
-      holder.target = await vod.resolveEmbed(source.url);
+      await resolver();
     } catch (e) {
       failure = friendlyError(e);
     }
-    if (!mounted) return;
-    status.close();
+    if (!mounted) {
+      status.dispose();
+      return;
+    }
+    dialog.close();
     if (failure != null) {
+      status.dispose();
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Source indisponible : $failure')),
+        SnackBar(content: Text('Lecture impossible : $failure')),
       );
       return;
     }
-    if (!mounted) return;
+    if (!mounted) {
+      status.dispose();
+      return;
+    }
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => PlayerScreen(
           title: detail.name,
-          subtitle: episode == null
-              ? source.name
-              : '${episode.label} · ${source.name}',
+          subtitle: episode?.label,
           live: false,
-          resolver: () async {
-            return holder.target ??= await vod.resolveEmbed(source.url);
-          },
+          resolver: resolver,
+          onPickSource: pickResolver,
         ),
       ),
     );
+    status.dispose();
   }
 
+  Future<StreamTarget> _resolveFirst(
+    VodApi vod,
+    List<MediaSource> sources,
+    ValueNotifier<String> status,
+  ) async {
+    Object? lastError;
+    for (var i = 0; i < sources.length; i++) {
+      status.value = 'Connexion à la source ${i + 1}/${sources.length}…';
+      try {
+        return await vod.resolveEmbed(sources[i].url);
+      } catch (e) {
+        lastError = e;
+      }
+    }
+    final reason = lastError == null ? '' : ' ${friendlyError(lastError)}';
+    throw StateError('Aucune source lisible pour ce titre.$reason');
+  }
 }
 
 String _runtimeLabel(int minutes) {
@@ -309,10 +345,6 @@ String _runtimeLabel(int minutes) {
   final hours = minutes ~/ 60;
   final rest = minutes % 60;
   return rest == 0 ? '$hours h' : '$hours h $rest';
-}
-
-class _TargetHolder {
-  StreamTarget? target;
 }
 
 class _MetaPill extends StatelessWidget {
@@ -569,7 +601,12 @@ class _SourceSheetState extends State<_SourceSheet> {
                         title: Text(source.name),
                         subtitle: details.isEmpty ? null : Text(details),
                         trailing: const Icon(Icons.chevron_right),
-                        onTap: () => Navigator.of(context).pop(source),
+                        onTap: () => Navigator.of(context).pop(
+                              _SourceChoice(
+                                source: source,
+                                sources: sources,
+                              ),
+                            ),
                       );
                     },
                   );
@@ -583,27 +620,40 @@ class _SourceSheetState extends State<_SourceSheet> {
   }
 }
 
+class _SourceChoice {
+  const _SourceChoice({required this.source, required this.sources});
+
+  final MediaSource source;
+  final List<MediaSource> sources;
+}
+
 class _ResolvingDialog {
   _ResolvingDialog._(this._context);
 
   final BuildContext _context;
 
-  static _ResolvingDialog show(BuildContext context) {
+  static _ResolvingDialog show(
+    BuildContext context,
+    ValueListenable<String> status,
+  ) {
     final dialog = _ResolvingDialog._(context);
     showDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => const AlertDialog(
-        content: Row(
-          children: [
-            SizedBox(
-              width: 24,
-              height: 24,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            ),
-            SizedBox(width: 16),
-            Expanded(child: Text('Préparation du flux…')),
-          ],
+      builder: (_) => AlertDialog(
+        content: ValueListenableBuilder<String>(
+          valueListenable: status,
+          builder: (context, text, _) => Row(
+            children: [
+              const SizedBox(
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+              const SizedBox(width: 16),
+              Expanded(child: Text(text)),
+            ],
+          ),
         ),
       ),
     );

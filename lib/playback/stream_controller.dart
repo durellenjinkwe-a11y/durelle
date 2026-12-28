@@ -11,55 +11,54 @@ typedef TargetResolver = Future<StreamTarget> Function();
 
 class PlaybackController extends ChangeNotifier {
   PlaybackController(
-    this._resolver, {
+    TargetResolver resolver, {
     this.live = false,
     this.renewAfter = const Duration(minutes: 30),
-  });
+  }) : _resolver = resolver;
 
-  final TargetResolver _resolver;
+  TargetResolver _resolver;
   final bool live;
   final Duration renewAfter;
 
-  static const baseHeaders = {
-    'Referer': 'https://huhu.bz/',
-    'Origin': 'https://huhu.bz',
-    'User-Agent':
-        'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36',
-  };
+  static const _defaultUserAgent =
+      'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 '
+      '(KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36';
 
   Player? _player;
   VideoController? _video;
   StreamSubscription<String>? _errorSub;
+  StreamSubscription<bool>? _playingSub;
   Timer? _timer;
   StreamTarget? _target;
   bool _renewing = false;
   bool _useFallback = false;
   bool _alternateTried = false;
+  int _vodRecoveries = 0;
   DateTime? _lastRetry;
   bool _disposed = false;
 
   bool loading = true;
   String? error;
+  String status = 'Connexion au flux…';
 
   Player? get player => _player;
   VideoController? get video => _video;
+
+  void setResolver(TargetResolver resolver) {
+    _resolver = resolver;
+  }
 
   Future<void> start() async {
     loading = true;
     error = null;
     _useFallback = false;
     _alternateTried = false;
+    _vodRecoveries = 0;
     _notify();
     try {
       final target = await _resolver();
       _target = target;
-      _player ??= Player(
-        configuration: const PlayerConfiguration(
-          bufferSize: 8 * 1024 * 1024,
-        ),
-      );
-      _video ??= VideoController(_player!);
-      _errorSub ??= _player!.stream.error.listen((_) => _onStreamError());
+      _preparePlayer();
       await _open(target);
       loading = false;
     } catch (e) {
@@ -74,28 +73,58 @@ class PlaybackController extends ChangeNotifier {
     if (_renewing || _disposed) return;
     _renewing = true;
     _timer?.cancel();
+    loading = loading && _video == null;
+    status = 'Connexion au flux…';
+    _notify();
     try {
       final target = await _resolver();
       _target = target;
       _useFallback = false;
       _alternateTried = false;
+      _vodRecoveries = 0;
+      _preparePlayer();
       await _open(target);
       error = null;
     } catch (e) {
       error = friendlyError(e);
     }
     _renewing = false;
+    loading = false;
     _notify();
     if (live) _schedule();
+  }
+
+  void _preparePlayer() {
+    _player ??= Player(
+      configuration: const PlayerConfiguration(
+        bufferSize: 8 * 1024 * 1024,
+      ),
+    );
+    _video ??= VideoController(_player!);
+    _errorSub ??= _player!.stream.error.listen((_) => _onStreamError());
+    _playingSub ??= _player!.stream.playing.listen((playing) {
+      if (playing && !_disposed) {
+        error = null;
+        loading = false;
+        _vodRecoveries = 0;
+        _notify();
+      }
+    });
+  }
+
+  Map<String, String> _headersFor(StreamTarget target) {
+    final headers = <String, String>{'User-Agent': _defaultUserAgent};
+    for (final entry in target.headers.entries) {
+      headers.removeWhere((key, _) => key.toLowerCase() == entry.key.toLowerCase());
+      headers[entry.key] = entry.value;
+    }
+    return headers;
   }
 
   Future<void> _open(StreamTarget target) async {
     final url = _useFallback ? (target.fallbackUrl ?? target.url) : target.url;
     await _player!.open(
-      Media(
-        url,
-        httpHeaders: {...baseHeaders, ...target.headers},
-      ),
+      Media(url, httpHeaders: _headersFor(target)),
     );
   }
 
@@ -115,8 +144,15 @@ class PlaybackController extends ChangeNotifier {
     if (_disposed) return;
     final target = _target;
     if (!live) {
-      error = 'Le flux a été interrompu.';
-      _notify();
+      if (_vodRecoveries < 2) {
+        _vodRecoveries++;
+        status = 'Reconnexion à la source…';
+        _notify();
+        unawaited(renew());
+      } else {
+        error = 'Le flux a été interrompu. Réessayez ou changez de source.';
+        _notify();
+      }
       return;
     }
     if (target != null &&
@@ -152,6 +188,7 @@ class PlaybackController extends ChangeNotifier {
     _disposed = true;
     _timer?.cancel();
     _errorSub?.cancel();
+    _playingSub?.cancel();
     _player?.dispose();
     super.dispose();
   }

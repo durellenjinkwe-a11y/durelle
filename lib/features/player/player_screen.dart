@@ -11,12 +11,14 @@ class PlayerScreen extends StatefulWidget {
     required this.resolver,
     this.subtitle,
     this.live = false,
+    this.onPickSource,
   });
 
   final String title;
   final String? subtitle;
   final TargetResolver resolver;
   final bool live;
+  final Future<TargetResolver?> Function()? onPickSource;
 
   @override
   State<PlayerScreen> createState() => _PlayerScreenState();
@@ -45,8 +47,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
       body: ListenableBuilder(
         listenable: _playback,
         builder: (context, _) {
-          if (_playback.loading) {
-            return _LoadingView(title: widget.title);
+          if (_playback.loading && _playback.video == null) {
+            return _LoadingView(title: widget.title, status: _playback.status);
           }
           if (_playback.error != null && _playback.video == null) {
             return _ErrorView(
@@ -54,75 +56,17 @@ class _PlayerScreenState extends State<PlayerScreen> {
               onRetry: _playback.start,
             );
           }
+          final data = _controlsData(context);
           return Stack(
             children: [
               Positioned.fill(
                 child: _playback.video == null
                     ? const SizedBox.shrink()
-                    : Video(controller: _playback.video!),
-              ),
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                child: SafeArea(
-                  child: DecoratedBox(
-                    decoration: const BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [Colors.black87, Colors.transparent],
+                    : MaterialVideoControlsTheme(
+                        normal: data,
+                        fullscreen: data,
+                        child: Video(controller: _playback.video!),
                       ),
-                    ),
-                    child: Row(
-                      children: [
-                        IconButton(
-                          tooltip: 'Retour',
-                          icon: const Icon(Icons.arrow_back),
-                          onPressed: () => Navigator.of(context).maybePop(),
-                        ),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                widget.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              if (widget.subtitle != null)
-                                Text(
-                                  widget.subtitle!,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    color: Colors.white70,
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                        if (widget.live)
-                          const Padding(
-                            padding: EdgeInsets.symmetric(horizontal: 8),
-                            child: _LiveBadge(),
-                          ),
-                        IconButton(
-                          tooltip: widget.live
-                              ? 'Rafraîchir le flux'
-                              : 'Relancer la source',
-                          icon: const Icon(Icons.refresh),
-                          onPressed: _playback.renew,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
               ),
               if (_playback.error != null)
                 Positioned(
@@ -137,6 +81,63 @@ class _PlayerScreenState extends State<PlayerScreen> {
           );
         },
       ),
+    );
+  }
+
+  MaterialVideoControlsThemeData _controlsData(BuildContext context) {
+    return MaterialVideoControlsThemeData(
+      visibleOnMount: true,
+      seekBarPositionColor: durelleAccent,
+      seekBarThumbColor: durelleAccent,
+      buttonBarButtonColor: durelleCream,
+      topButtonBarMargin: const EdgeInsets.symmetric(horizontal: 8),
+      topButtonBar: [
+        IconButton(
+          tooltip: 'Retour',
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => Navigator.of(context).maybePop(),
+        ),
+        const SizedBox(width: 4),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                widget.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              if (widget.subtitle != null)
+                Text(
+                  widget.subtitle!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12, color: Colors.white70),
+                ),
+            ],
+          ),
+        ),
+        if (widget.live) const _LiveBadge(),
+        if (widget.onPickSource != null)
+          IconButton(
+            tooltip: 'Changer de source',
+            icon: const Icon(Icons.list_alt),
+            onPressed: () async {
+              final next = await widget.onPickSource?.call();
+              if (next != null && mounted) {
+                _playback.setResolver(next);
+                await _playback.renew();
+              }
+            },
+          ),
+        IconButton(
+          tooltip: widget.live ? 'Rafraîchir le flux' : 'Relancer la source',
+          icon: const Icon(Icons.refresh),
+          onPressed: _playback.renew,
+        ),
+      ],
     );
   }
 }
@@ -166,9 +167,10 @@ class _LiveBadge extends StatelessWidget {
 }
 
 class _LoadingView extends StatelessWidget {
-  const _LoadingView({required this.title});
+  const _LoadingView({required this.title, required this.status});
 
   final String title;
+  final String status;
 
   @override
   Widget build(BuildContext context) {
@@ -180,7 +182,7 @@ class _LoadingView extends StatelessWidget {
           const SizedBox(height: 16),
           Text(title, style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 4),
-          const Text('Recherche du flux…'),
+          Text(status, style: Theme.of(context).textTheme.bodySmall),
         ],
       ),
     );
@@ -198,7 +200,7 @@ class _ErrorBanner extends StatelessWidget {
       margin: const EdgeInsets.symmetric(horizontal: 24),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.75),
+        color: Colors.black.withValues(alpha: 0.78),
         borderRadius: BorderRadius.circular(10),
       ),
       child: Text(
