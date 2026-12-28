@@ -1,0 +1,56 @@
+import 'package:durelle/data/models.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  test('Channel parses catalog item', () {
+    final channel = Channel.fromJson({
+      'id': 'tf1',
+      'name': 'TF1',
+      'images': {'logo': '/logos/tf1.png'},
+      'ids': {'tvg': 'TF1.fr'},
+      'tags': ['France', 'Généraliste'],
+      'epg': [
+        {
+          'title': 'Journal',
+          'start': DateTime.now()
+              .subtract(const Duration(minutes: 5))
+              .toIso8601String(),
+          'end': DateTime.now()
+              .add(const Duration(minutes: 30))
+              .toIso8601String(),
+        },
+      ],
+    });
+
+    expect(channel.id, 'tf1');
+    expect(channel.name, 'TF1');
+    expect(channel.logo, 'https://huhu.bz/logos/tf1.png');
+    expect(channel.tvgId, 'TF1.fr');
+    expect(channel.tags, ['France', 'Généraliste']);
+    expect(channel.now?.title, 'Journal');
+  });
+
+  test('CatalogPage reads cursor and countries', () {
+    final page = CatalogPage.fromJson({
+      'items': [
+        {'id': 'a', 'name': 'A'},
+      ],
+      'nextCursor': 'abc',
+      'features': {
+        'filter': [
+          {
+            'id': 'group',
+            'values': [
+              {'id': 'France'},
+              {'id': 'Belgique'},
+            ],
+          },
+        ],
+      },
+    });
+
+    expect(page.items.length, 1);
+    expect(page.cursor, 'abc');
+    expect(page.countries, ['France', 'Belgique']);
+  });
+}
